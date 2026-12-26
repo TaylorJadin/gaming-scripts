@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-unraid_games=/mnt/unraid-games
+unraid_games=/mnt/unraid/games
 
 # Check if $unraid_games mountpoint is working
 if [ ! -d "$unraid_games" ] || [ ! -d "$unraid_games/romimport" ] || [ ! -d "$unraid_games/roms" ] || [ ! -d "$unraid_games/saves" ]; then
