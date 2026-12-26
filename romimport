@@ -12,7 +12,7 @@ cd $BASE_DIR
 # https://datomatic.no-intro.org/index.php?page=download&op=daily&s=64
 # - Select P/C then Request
 
-/mnt/user/appdata/igir-portable/igir \
+igir \
   move \
   extract \
   test \
@@ -39,7 +39,7 @@ cd $BASE_DIR
 # redump
 # http://redump.org/downloads/
 
-/mnt/user/appdata/igir-portable/igir \
+igir \
   move \
   extract \
   test \
