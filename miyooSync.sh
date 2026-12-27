@@ -8,27 +8,45 @@ if [ ! -d "$unraid_games" ] || [ ! -d "$unraid_games/romimport" ] || [ ! -d "$un
   exit 1
 fi
 
-# Check if we are really on the MinUI SD card
-if [ ! -d "./Bios" ] || [ ! -d "./Roms" ] || [ ! -d "./Saves" ] || [ ! -d "./Tools" ]; then
-  echo "Error: This script must be run from the root of the MinUI SD card."
-  echo "Please mount the MinUI SD card and try again."
+# Check if we are really on the Allium SD card
+if [ ! -d "./.allium" ] || [ ! -d "./RetroArch" ] || [ ! -d "./Roms" ] || [ ! -d "./Saves" ]; then
+  echo "Error: This script must be run from the root of the Allium SD card."
+  echo "Please mount the Allium SD card and try again."
   exit 1
 fi
+
+# Use igir from PATH, or the copy install-igir.sh puts next to this script
+export PATH="$PATH:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 saves() {
   echo ""
   echo "--> Backing up saves"
-  rsync -rLi --update --delete ./Saves/ $unraid_games/saves/miyoo/
+  # On a fresh card there are no saves yet, and --delete would wipe the existing backup
+  if [ -z "$(find ./Saves/CurrentProfile/saves ./Saves/CurrentProfile/states -type f -print -quit 2>/dev/null)" ]; then
+    echo "No saves on this card yet, skipping."
+    return
+  fi
+  # Separate from saves/miyoo_mini_plus, which holds the old pre-Allium saves
+  # FAT32 only stores times to 2 seconds, hence --modify-window
+  rsync -rLi --times --modify-window=2 --update --delete ./Saves/ $unraid_games/saves/miyoo_allium/
 }
 
 roms() {
   echo ""
   echo "--> Copying roms to Miyoo Mini Plus"
+  if ! command -v igir >/dev/null; then
+    echo "Error: igir not found. Run install-igir.sh first."
+    exit 1
+  fi
+  # Allium uses the same rom folder names as Onion.
+  # The Jaguar (ROM) set is the same games as Jaguar (J64), so skip it.
+  # Imgs folders hold box art, which clean would otherwise delete.
   igir copy extract clean \
     --dat $unraid_games/romimport/dats/No-Intro*.zip \
-    --dat-name-regex-exclude "/encrypted|source code|headerless|ByteSwapped|8-bit Family|MSX/i" \
+    --dat-name-regex-exclude "/encrypted|source code|headerless|ByteSwapped|8-bit Family|MSX|Jaguar \(ROM\)/i" \
     --input $unraid_games/roms/No-Intro/ \
-    --output "./roms/{minui}" \
+    --output "./Roms/{onion}" \
+    --clean-exclude "./Roms/**/Imgs/**" \
     --dat-threads 1 \
     --no-bios \
     --overwrite-invalid \
@@ -45,7 +63,7 @@ usage() {
   echo "Sync ROMs and saves from my Miyoo Mini Plus with my unraid shares."
   echo "Using no flags will will first sync saves then roms."
   echo
-  echo "Syntax: romSync [--roms | --saves | --help]"
+  echo "Syntax: miyooSync.sh [--roms | --saves | --help]"
   echo
 }
 
