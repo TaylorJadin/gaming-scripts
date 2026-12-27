@@ -6,9 +6,17 @@ set -ou pipefail
 
 BASE_DIR=/mnt/user/games
 
-cd $BASE_DIR
+# Use igir from PATH, or the copy install-igir.sh puts next to this script,
+# or the one in appdata
+export PATH="$PATH:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd):/mnt/user/appdata/igir-portable"
+if ! command -v igir >/dev/null; then
+  echo "Error: igir not found. Run install-igir.sh first."
+  exit 1
+fi
 
-/mnt/user/appdata/igir-portable/igir \
+cd $BASE_DIR || exit 1
+
+igir \
   link clean \
   --link-mode symlink \
   -d $BASE_DIR/romimport/dats/No-Intro*.zip \
@@ -28,7 +36,7 @@ cd $BASE_DIR
   --prefer-retail \
   --prefer-parent
 
-/mnt/user/appdata/igir-portable/igir \
+igir \
   link clean \
   --link-mode symlink \
   -d $BASE_DIR/romimport/dats/Redump/* \

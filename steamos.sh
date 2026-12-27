@@ -8,10 +8,10 @@ if [ ! -d "$unraid_games" ] || [ ! -d "$unraid_games/romimport" ] || [ ! -d "$un
   exit 1
 fi
 
-# Check if we are really on the ArmadaOS SD card (a Steam library plus roms and bios)
+# Check if we are really on a SteamOS style SD card (a Steam library plus roms and bios)
 if [ ! -d "./steamapps" ] || [ ! -d "./roms" ] || [ ! -d "./bios" ]; then
-  echo "Error: This script must be run from the root of the ArmadaOS SD card."
-  echo "Please mount the ArmadaOS SD card and try again."
+  echo "Error: This script must be run from the root of a SteamOS style SD card."
+  echo "It needs steamapps, roms and bios folders. Please check the card and try again."
   exit 1
 fi
 
@@ -24,15 +24,24 @@ saves() {
   # Steam RetroArch keeps saves in its install folder, and Steam Cloud only syncs them from there.
   # They are only on this card if RetroArch is installed to the card's Steam library.
   local retroarch=./steamapps/common/RetroArch
-  local dir
+  # Each card gets its own backup folder, or --delete would let one device wipe another's saves.
+  # Steam gives every library a unique contentid, and a label that is easier to recognise.
+  local id label backup dir
+  id=$(grep '"contentid"' ./libraryfolder.vdf 2>/dev/null | cut -d'"' -f4)
+  label=$(grep '"label"' ./libraryfolder.vdf 2>/dev/null | cut -d'"' -f4 | tr '/ ' '__')
+  if [ -z "$id" ]; then
+    echo "Error: no Steam library id in libraryfolder.vdf, skipping saves."
+    return 1
+  fi
+  backup="$unraid_games/saves/steamos/${label:-card}-$id"
   for dir in saves states; do
     # On a fresh install there is nothing yet, and --delete would wipe the existing backup
     if [ -z "$(find "$retroarch/$dir" -type f -print -quit 2>/dev/null)" ]; then
       echo "No $dir on this card, skipping."
       continue
     fi
-    mkdir -p "$unraid_games/saves/armada_retroarch/$dir"
-    rsync -rLi --times --update --delete "$retroarch/$dir/" "$unraid_games/saves/armada_retroarch/$dir/"
+    mkdir -p "$backup/$dir"
+    rsync -rLi --times --update --delete "$retroarch/$dir/" "$backup/$dir/"
   done
 }
 
@@ -50,9 +59,9 @@ roms() {
     echo "Error: igir not found. Run install-igir.sh first."
     exit 1
   fi
-  # {retrodeck} gives ES-DE folder names, in case ES-DE gets used on ArmadaOS later.
+  # {retrodeck} gives ES-DE folder names, in case ES-DE gets used later.
   # The Jaguar (ROM) set is the same games as Jaguar (J64), so skip it.
-  # No-Intro and Redump have to be one igir run, or clean would delete the other's roms.
+  # clean deletes unknown files, but only inside the system folders igir writes roms to.
   igir copy extract clean \
     --dat $unraid_games/romimport/dats/No-Intro*.zip \
     --dat "$unraid_games/romimport/dats/Redump/Sony - PlayStation - *.zip" \
@@ -74,10 +83,10 @@ roms() {
 
 usage() {
   # Display Help
-  echo "Sync ROMs, bios files and saves between my ArmadaOS SD card and my unraid shares."
+  echo "Sync ROMs, bios files and saves between my SteamOS style SD cards and my unraid shares."
   echo "Using no flags will first sync saves, then bios, then roms."
   echo
-  echo "Syntax: armadaSync.sh [--roms | --bios | --saves | --help]"
+  echo "Syntax: steamos.sh [--roms | --bios | --saves | --help]"
   echo
 }
 

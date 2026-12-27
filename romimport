@@ -6,7 +6,14 @@ set -ou pipefail
 
 BASE_DIR=/mnt/user/games
 
-cd $BASE_DIR
+# Use igir from PATH, or the copy install-igir.sh puts next to this script
+export PATH="$PATH:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if ! command -v igir >/dev/null; then
+  echo "Error: igir not found. Run install-igir.sh first."
+  exit 1
+fi
+
+cd $BASE_DIR || exit 1
 
 # No-Intro 
 # https://datomatic.no-intro.org/index.php?page=download&op=daily&s=64

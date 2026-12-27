@@ -31,6 +31,13 @@ saves() {
   rsync -rLi --times --modify-window=2 --update --delete ./Saves/ $unraid_games/saves/miyoo_allium/
 }
 
+bios() {
+  echo ""
+  echo "--> Copying bios files to Miyoo Mini Plus"
+  # No --delete, since some cores write their own files here
+  rsync -rLi --times --modify-window=2 --update "$unraid_games/bios/" ./BIOS/
+}
+
 roms() {
   echo ""
   echo "--> Copying roms to Miyoo Mini Plus"
@@ -41,12 +48,17 @@ roms() {
   # Allium uses the same rom folder names as Onion.
   # The Jaguar (ROM) set is the same games as Jaguar (J64), so skip it.
   # Imgs folders hold box art, which clean would otherwise delete.
+  # PS is left out of clean too, to keep any PS1 games that were added by hand.
   igir copy extract clean \
     --dat $unraid_games/romimport/dats/No-Intro*.zip \
+    --dat "$unraid_games/romimport/dats/Redump/Sony - PlayStation - *.zip" \
     --dat-name-regex-exclude "/encrypted|source code|headerless|ByteSwapped|8-bit Family|MSX|Jaguar \(ROM\)/i" \
     --input $unraid_games/roms/No-Intro/ \
+    --input "$unraid_games/roms/Redump/Sony - PlayStation/" \
+    --input-checksum-max CRC32 \
     --output "./Roms/{onion}" \
     --clean-exclude "./Roms/**/Imgs/**" \
+    --clean-exclude "./Roms/PS/**" \
     --dat-threads 1 \
     --no-bios \
     --overwrite-invalid \
@@ -60,32 +72,30 @@ roms() {
 
 usage() {
   # Display Help
-  echo "Sync ROMs and saves from my Miyoo Mini Plus with my unraid shares."
-  echo "Using no flags will will first sync saves then roms."
+  echo "Sync ROMs, bios files and saves between my Miyoo Mini Plus and my unraid shares."
+  echo "Using no flags will first sync saves, then bios, then roms."
   echo
-  echo "Syntax: miyooSync.sh [--roms | --saves | --help]"
+  echo "Syntax: miyooSync.sh [--roms | --bios | --saves | --help]"
   echo
 }
 
 ### Main ###
 if [ "$1" = "" ]; then
   saves
+  bios
   roms
 else
   while [ "$1" != "" ]; do
-  case $1 in
-    -r | --roms ) shift
-                  roms
-                  ;;
-    -s | --saves) shift
-                  saves
-                  ;;
-    -h | --help ) usage
-                  exit
-                  ;;
-    * )           usage
-                  exit 1
-  esac
-  shift
-done
+    case $1 in
+      -r | --roms ) roms ;;
+      -b | --bios ) bios ;;
+      -s | --saves) saves ;;
+      -h | --help ) usage
+                    exit
+                    ;;
+      * )           usage
+                    exit 1
+    esac
+    shift
+  done
 fi

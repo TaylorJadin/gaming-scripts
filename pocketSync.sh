@@ -15,24 +15,41 @@ if [ ! -d "./Assets" ] || [ ! -d "./Cores" ] || [ ! -d "./Memories" ] || [ ! -d 
   exit 1
 fi
 
+# Use igir from PATH, or the copy install-igir.sh puts next to this script
+export PATH="$PATH:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
 saves() {
   echo ""
   echo "--> Backing up saves"
-  rsync -rLi --times --update --delete ./Memories/ $unraid_games/saves/pocket/Memories/
-  rsync -rLi --times --update --delete ./Saves/ $unraid_games/saves/pocket/Saves/
+  local dir
+  for dir in Memories Saves; do
+    # On a fresh card there is nothing yet, and --delete would wipe the existing backup
+    if [ -z "$(find "./$dir" -type f -print -quit 2>/dev/null)" ]; then
+      echo "No $dir on this card yet, skipping."
+      continue
+    fi
+    # FAT only stores times to 2 seconds, hence --modify-window
+    rsync -rLi --times --modify-window=2 --update --delete "./$dir/" "$unraid_games/saves/pocket/$dir/"
+  done
 }
 
 roms() {
   echo ""
   echo "--> Copying roms to Pocket"
+  if ! command -v igir >/dev/null; then
+    echo "Error: igir not found. Run install-igir.sh first."
+    exit 1
+  fi
+  # Roms go in letter folders, so files directly in common are bios files etc. that clean must keep.
   igir copy extract clean \
     --dat $unraid_games/romimport/dats/No-Intro*.zip \
     --dat-name-regex-exclude "/encrypted|source code|headerless|ByteSwapped|8-bit Family|MSX/i" \
     --input $unraid_games/roms/No-Intro/ \
+    --input-checksum-max CRC32 \
     --output "./Assets/{pocket}/common/" \
     --dir-letter \
     --dir-letter-limit 1000 \
-    --clean-exclude "/media/POCKET/Assets/*/common/*.*" \
+    --clean-exclude "./Assets/*/common/*.*" \
     --dat-threads 1 \
     --no-bios \
     --overwrite-invalid \
@@ -47,9 +64,9 @@ roms() {
 usage() {
   # Display Help
   echo "Sync ROMs and saves from my Analogue Pocket with my unraid shares."
-  echo "Using no flags will will first sync saves then roms."
+  echo "Using no flags will first sync saves, then roms."
   echo
-  echo "Syntax: romSync [--roms | --saves | --help]"
+  echo "Syntax: pocketSync.sh [--roms | --saves | --help]"
   echo
 }
 
@@ -59,23 +76,15 @@ if [ "$1" = "" ]; then
   roms
 else
   while [ "$1" != "" ]; do
-  case $1 in
-    -r | --roms ) shift
-                  echo "--> Roms"
-                  roms
-                  echo ""
-                  ;;
-    -s | --saves) shift
-                  echo "--> Saves"
-                  saves
-                  echo ""
-                  ;;
-    -h | --help ) usage
-                  exit
-                  ;;
-    * )           usage
-                  exit 1
-  esac
-  shift
-done
+    case $1 in
+      -r | --roms ) roms ;;
+      -s | --saves) saves ;;
+      -h | --help ) usage
+                    exit
+                    ;;
+      * )           usage
+                    exit 1
+    esac
+    shift
+  done
 fi
