@@ -8,10 +8,13 @@ if [ ! -d "$unraid_games" ] || [ ! -d "$unraid_games/romimport" ] || [ ! -d "$un
   exit 1
 fi
 
-# Check if we are really on a SteamOS style SD card (a Steam library plus roms and bios)
-if [ ! -d "./steamapps" ] || [ ! -d "./roms" ] || [ ! -d "./bios" ]; then
+# Everything lives in the Steam version of RetroArch's install folder
+retroarch=./steamapps/common/RetroArch
+
+# Check if we are really on a SteamOS style SD card with RetroArch installed to it
+if [ ! -d "$retroarch" ]; then
   echo "Error: This script must be run from the root of a SteamOS style SD card."
-  echo "It needs steamapps, roms and bios folders. Please check the card and try again."
+  echo "Please check that RetroArch is installed from Steam to the card and try again."
   exit 1
 fi
 
@@ -21,9 +24,6 @@ export PATH="$PATH:$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 saves() {
   echo ""
   echo "--> Backing up saves"
-  # Steam RetroArch keeps saves in its install folder, and Steam Cloud only syncs them from there.
-  # They are only on this card if RetroArch is installed to the card's Steam library.
-  local retroarch=./steamapps/common/RetroArch
   # Each card gets its own backup folder, or --delete would let one device wipe another's saves.
   # Steam gives every library a unique contentid, and a label that is easier to recognise.
   local id label backup dir
@@ -35,26 +35,27 @@ saves() {
   fi
   backup="$unraid_games/saves/steamos/${label:-card}-$id"
   for dir in saves states; do
-    # On a fresh install there is nothing yet, and --delete would wipe the existing backup
-    if [ -z "$(find "$retroarch/$dir" -type f -print -quit 2>/dev/null)" ]; then
+    # On a fresh install there is nothing yet, and --delete would wipe the existing backup.
+    # Steam Cloud puts a steam_autocloud.vdf marker in these folders, which is not a save.
+    if [ -z "$(find "$retroarch/$dir" -type f ! -name steam_autocloud.vdf -print -quit 2>/dev/null)" ]; then
       echo "No $dir on this card, skipping."
       continue
     fi
     mkdir -p "$backup/$dir"
-    rsync -rLi --times --update --delete "$retroarch/$dir/" "$backup/$dir/"
+    rsync -rLi --times --update --delete --exclude steam_autocloud.vdf "$retroarch/$dir/" "$backup/$dir/"
   done
 }
 
 bios() {
   echo ""
-  echo "--> Copying bios files to SD card"
-  # No --delete, since some cores write their own files here
-  rsync -rLi --times --update "$unraid_games/bios/" ./bios/
+  echo "--> Copying bios files to RetroArch's system folder"
+  # No --delete, since Steam and some cores put their own files here
+  rsync -rLi --times --update "$unraid_games/bios/" "$retroarch/system/"
 }
 
 roms() {
   echo ""
-  echo "--> Copying roms to SD card"
+  echo "--> Copying roms to RetroArch's roms folder"
   if ! command -v igir >/dev/null; then
     echo "Error: igir not found. Run install-igir.sh first."
     exit 1
@@ -69,7 +70,7 @@ roms() {
     --input $unraid_games/roms/No-Intro/ \
     --input "$unraid_games/roms/Redump/Sony - PlayStation/" \
     --input-checksum-max CRC32 \
-    --output "./roms/{retrodeck}" \
+    --output "$retroarch/roms/{retrodeck}" \
     --dat-threads 1 \
     --no-bios \
     --overwrite-invalid \
@@ -84,6 +85,7 @@ roms() {
 usage() {
   # Display Help
   echo "Sync ROMs, bios files and saves between my SteamOS style SD cards and my unraid shares."
+  echo "Everything goes in the install folder of the Steam version of RetroArch on the card."
   echo "Using no flags will first sync saves, then bios, then roms."
   echo
   echo "Syntax: steamos.sh [--roms | --bios | --saves | --help]"
